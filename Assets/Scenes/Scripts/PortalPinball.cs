@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections;
 
+[RequireComponent(typeof(AudioSource))]
 public class PortalPinball : MonoBehaviour
 {
     [Header("Conexiones")]
@@ -20,14 +21,23 @@ public class PortalPinball : MonoBehaviour
     [Tooltip("Estado 3: Animación cuando la bola entra o sale (Flash/Vórtice)")]
     public Sprite spriteAccion;
 
+    // --- NUEVO: Audio ---
+    [Header("Efectos de Sonido")]
+    public AudioClip enterSound; // Sonido de succión/teletransporte
+    public AudioClip exitSound;  // Sonido de disparo/aparición
+    // --------------------
+
     // Variables internas
     private SpriteRenderer miSpriteRenderer;
     private PortalPinball scriptPortalDestino; // Referencia al script del otro portal
+    private AudioSource audioSource;
     private bool estaAbierto = false;
 
     void Awake()
     {
         miSpriteRenderer = GetComponent<SpriteRenderer>();
+        // Obtenemos el componente automáticamente
+        audioSource = GetComponent<AudioSource>();
 
         // Intentamos obtener el script del portal de destino para controlarlo también
         if (portalDestino != null)
@@ -64,7 +74,6 @@ public class PortalPinball : MonoBehaviour
     private void OnTriggerEnter2D(Collider2D other)
     {
         // SI ESTÁ APAGADO: No hacemos nada. 
-        // Como el collider es un Trigger, la bola pasará a través de él sin chocar.
         if (!estaAbierto) return;
 
         if (other.CompareTag("Player") && portalDestino != null)
@@ -77,7 +86,7 @@ public class PortalPinball : MonoBehaviour
         }
     }
 
-    // --- LA SECUENCIA DE TELETRANSPORTE (Aquí usamos el 3er Sprite) ---
+    // --- LA SECUENCIA DE TELETRANSPORTE ---
 
     IEnumerator SecuenciaTeletransporte(Rigidbody2D rb, Transform bolaTransform)
     {
@@ -85,9 +94,15 @@ public class PortalPinball : MonoBehaviour
         // Ponemos el sprite de ACCIÓN en este portal
         if (spriteAccion != null) miSpriteRenderer.sprite = spriteAccion;
 
+        // --- SONIDO DE ENTRADA ---
+        if (audioSource != null && enterSound != null)
+        {
+            audioSource.PlayOneShot(enterSound);
+        }
+
         // Detenemos la bola
         rb.linearVelocity = Vector2.zero;
-        rb.isKinematic = true;
+        rb.bodyType = RigidbodyType2D.Kinematic;
 
         // Pequeña espera para ver el sprite de acción con la bola ahí
         yield return new WaitForSeconds(0.1f);
@@ -95,7 +110,7 @@ public class PortalPinball : MonoBehaviour
         // 2. FASE LIMBO (Bola invisible)
         bolaTransform.GetComponent<SpriteRenderer>().enabled = false;
 
-        // Regresamos este portal a su estado "Encendido" (o apagado si prefieres)
+        // Regresamos este portal a su estado "Encendido"
         if (spriteEncendido != null) miSpriteRenderer.sprite = spriteEncendido;
 
         yield return new WaitForSeconds(tiempoEnLimbo);
@@ -105,7 +120,7 @@ public class PortalPinball : MonoBehaviour
         // Movemos la bola
         bolaTransform.position = portalDestino.position;
 
-        // Le decimos al OTRO portal que ponga su sprite de acción
+        // Le decimos al OTRO portal que ponga su sprite de acción y suene
         if (scriptPortalDestino != null)
         {
             scriptPortalDestino.AnimacionSalida();
@@ -113,14 +128,14 @@ public class PortalPinball : MonoBehaviour
 
         // Hacemos visible la bola y reactivamos física
         bolaTransform.GetComponent<SpriteRenderer>().enabled = true;
-        rb.isKinematic = false;
+        rb.bodyType = RigidbodyType2D.Dynamic;
 
         // Disparamos
         Vector2 direccion = portalDestino.up;
         rb.AddForce(direccion * fuerzaSalida, ForceMode2D.Impulse);
     }
 
-    // Función auxiliar para que el portal de salida también haga el efecto visual
+    // Función auxiliar para que el portal de salida también haga el efecto visual y SONORO
     public void AnimacionSalida()
     {
         StartCoroutine(RutinaAnimacionSalida());
@@ -130,6 +145,12 @@ public class PortalPinball : MonoBehaviour
     {
         // Ponemos sprite de acción
         if (spriteAccion != null) miSpriteRenderer.sprite = spriteAccion;
+
+        // --- SONIDO DE SALIDA (Suena en el portal de destino) ---
+        if (audioSource != null && exitSound != null)
+        {
+            audioSource.PlayOneShot(exitSound);
+        }
 
         yield return new WaitForSeconds(0.2f);
 

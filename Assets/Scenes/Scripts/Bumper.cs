@@ -1,20 +1,34 @@
 using UnityEngine;
 
+// Esto asegura que el objeto tenga un AudioSource
+[RequireComponent(typeof(AudioSource))]
 public class Bumper : MonoBehaviour
 {
-    [Header("Configuración")]
+    [Header("Configuración de Física")]
     public float popForce = 15f;
+
+    [Header("Configuración Visual")]
     public SpriteRenderer spriteRenderer;
     public Sprite hitSprite;
     public Sprite defaultSprite; // El sprite normal (rosado)
-    public Sprite doneSprite;    // (Opcional) Sprite para indicar que este ya cumplió (ej. Amarillo)
+    public Sprite doneSprite;    // (Opcional) Sprite para indicar que este ya cumplió
 
-    private bool yaContabilizado = false; // Para que solo cuente 1 vez para la misión
+    // --- NUEVO: Audio ---
+    [Header("Efectos de Sonido")]
+    public AudioClip hitSound; // Arrastra aquí tu sonido de "Pop" o "Ding"
+    [Range(0, 0.5f)] public float pitchVariation = 0.1f; // Pequeña variación para que no suene robótico
+    // --------------------
+
+    private bool yaContabilizado = false;
+    private AudioSource audioSource; // Referencia al componente de audio
 
     void Start()
     {
         if (spriteRenderer == null) spriteRenderer = GetComponent<SpriteRenderer>();
         spriteRenderer.sprite = defaultSprite;
+
+        // Obtenemos el componente de audio automáticamente
+        audioSource = GetComponent<AudioSource>();
     }
 
     private void OnCollisionEnter2D(Collision2D collision)
@@ -38,6 +52,15 @@ public class Bumper : MonoBehaviour
                     MissionManager.Instance.RegistrarGolpe();
                 }
             }
+
+            // --- NUEVO: Reproducir Sonido ---
+            if (audioSource != null && hitSound != null)
+            {
+                // Cambiamos el tono aleatoriamente entre 0.9 y 1.1 (aprox)
+                audioSource.pitch = 1f + Random.Range(-pitchVariation, pitchVariation);
+                audioSource.PlayOneShot(hitSound);
+            }
+            // -------------------------------
 
             // 3. Efectos Visuales
             StartCoroutine(EfectoGolpe());

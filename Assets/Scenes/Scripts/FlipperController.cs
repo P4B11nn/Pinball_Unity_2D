@@ -1,53 +1,71 @@
 using UnityEngine;
 
+// Esto asegura que si se te olvida poner el AudioSource, Unity lo ponga por ti
+[RequireComponent(typeof(HingeJoint2D))]
+[RequireComponent(typeof(AudioSource))]
 public class FlipperController : MonoBehaviour
 {
     // 1. VARIABLES PÚBLICAS (Las ajustas en el Inspector)
 
-    // La tecla que activará este flipper
+    [Header("Configuración de Input")]
     public KeyCode teclaActivar;
 
+    [Header("Física del Flipper")]
     // La fuerza con la que el flipper sube
-    public float fuerzaFlipper;
+    public float fuerzaFlipper = 10000f; // Valor sugerido
 
-    // La fuerza con la que el flipper baja (usamos una fuerza menor para que caiga suave)
-    public float fuerzaRegreso;
+    // La fuerza con la que el flipper baja
+    public float fuerzaRegreso = 1000f;
     public bool esFlipperIzquierdo;
-    // 2. VARIABLES PRIVADAS (Para uso interno del script)
-    private HingeJoint2D miBisagra;
-    private JointMotor2D miMotor; // El motor de la bisagra
 
-    // Se llama UNA VEZ al iniciar el juego
+    // --- NUEVO: Variables de Audio ---
+    [Header("Efectos de Sonido")]
+    [Tooltip("Arrastra aquí el archivo de audio del golpe (clack)")]
+    public AudioClip sonidoFlipper;
+    [Range(0, 1)] public float volumen = 1f;
+    // -------------------------------
+
+    // 2. VARIABLES PRIVADAS
+    private HingeJoint2D miBisagra;
+    private JointMotor2D miMotor;
+    private AudioSource miAudioSource; // Referencia al componente que emite el sonido
+
     void Start()
     {
-        // Obtenemos el componente Hinge Joint 2D que está en este MISMO objeto
         miBisagra = GetComponent<HingeJoint2D>();
-
-        // Obtenemos la configuración actual del motor
         miMotor = miBisagra.motor;
+
+        // --- NUEVO: Obtenemos el componente AudioSource ---
+        miAudioSource = GetComponent<AudioSource>();
+        // Configuramos para que no suene al iniciar el juego por error
+        miAudioSource.playOnAwake = false;
     }
 
-    // Se llama EN CADA FRAME
     void Update()
     {
-        // 3. LÓGICA DE SUBIDA
-        // Si el jugador PRESIONA la tecla...
+        // 3. LÓGICA DE SUBIDA (Y SONIDO)
         if (Input.GetKeyDown(teclaActivar))
         {
-            // Le damos al motor la "fuerzaFlipper" (positiva para subir)
+            // --- NUEVO: Reproducir sonido ---
+            // Usamos PlayOneShot para que se puedan solapar sonidos si spameas la tecla
+            if (miAudioSource != null && sonidoFlipper != null)
+            {
+                // Variamos un pelín el tono (Pitch) para que no suene robótico
+                miAudioSource.pitch = Random.Range(0.95f, 1.05f);
+                miAudioSource.PlayOneShot(sonidoFlipper, volumen);
+            }
+            // -------------------------------
+
+            // Movimiento físico
             miMotor.motorSpeed = esFlipperIzquierdo ? -fuerzaFlipper : fuerzaFlipper;
             miBisagra.motor = miMotor;
         }
 
         // 4. LÓGICA DE BAJADA
-        // Si el jugador SUELTA la tecla...
         if (Input.GetKeyUp(teclaActivar))
         {
-            // Le damos al motor la "fuerzaRegreso" (negativa para bajar)
-            // Usamos negativo para que vaya en la dirección opuesta.
             miMotor.motorSpeed = esFlipperIzquierdo ? fuerzaRegreso : -fuerzaRegreso;
             miBisagra.motor = miMotor;
         }
     }
 }
-
